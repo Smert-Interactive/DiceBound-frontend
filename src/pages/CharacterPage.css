@@ -9,6 +9,10 @@
   padding-bottom: 108px;
 }
 
+.character-page__sharing-notice {
+  margin-bottom: var(--gap-content);
+}
+
 @media (max-width: 639px) {
   .character-page {
     gap: var(--gap-history-cards);

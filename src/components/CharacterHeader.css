@@ -38,11 +38,26 @@
   font-size: var(--font-explanation);
 }
 
+.character-header__action {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+}
+
 /* Телефон: метка 44 px у верхнего края, имя 26 px, строка подписей без даты (как MSheetDnD). */
 @media (max-width: 639px) {
   .character-header {
     align-items: flex-start;
     gap: 12px;
+  }
+
+  .character-header:has(.character-header__action) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .character-header__action {
+    grid-column: 2;
+    margin-inline-start: 0;
   }
 
   .character-header__main {

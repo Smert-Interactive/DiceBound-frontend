@@ -26,13 +26,14 @@ import {
 } from "../sheet/sheetDraft";
 import { useSheetDraft } from "../sheet/useSheetDraft";
 import { validateSheet } from "../sheet/validateSheet";
+import CharacterSharingPanel from "../sharing/CharacterSharingPanel";
 import {
   LoadingSkeleton,
   LoadErrorState,
   NotFoundOrForbidden,
   SaveBar,
 } from "../shared/states";
-import { Banner, Tabs } from "../shared/ui";
+import { Banner, Button, Tabs } from "../shared/ui";
 import { formatDate } from "../shared/formatDate";
 import { getSystemKind } from "../shared/systemKind";
 import "./CharacterPage.css";
@@ -44,7 +45,7 @@ export default function CharacterPage() {
   return <CharacterSheet key={`${user?.id}:${id}`} id={id} />;
 }
 
-// Загружает лист и его опубликованную схему, в том числе после архивации системы.
+// Загружает лист со схемой и показывает доступные серверные действия по правам пользователя.
 function CharacterSheet({ id }: { id: string }) {
   const { handleUnauthorized } = useAuth();
   const location = useLocation();
@@ -52,6 +53,7 @@ function CharacterSheet({ id }: { id: string }) {
   const incomingNotice = getRestoreNotice(location.state);
   const [notice, setNotice] = useState<string | null>(incomingNotice);
   const [noticeId, setNoticeId] = useState(0);
+  const [shareDialog, setShareDialog] = useState({ open: false, session: 0 });
   const pageRef = useRef<HTMLDivElement>(null);
   // Уведомление из снимка одноразовое и не повторяется при возврате браузером.
   useEffect(() => {
@@ -119,17 +121,36 @@ function CharacterSheet({ id }: { id: string }) {
     phase,
   });
   const isCopy = Boolean(summary?.copy_source_owner_name);
+  const isOwner = character.access === "OWNER";
+  const systemName = summary?.game_system_name ?? "Игровая система";
+  const requestedTab = getActiveTab(location.state);
   const tabId =
-    character.can_view_history && getActiveTab(location.state) === "history"
-      ? "history"
+    (isOwner && requestedTab === "access") ||
+    (character.can_view_history && requestedTab === "history")
+      ? requestedTab
       : "sheet";
 
   // Сохраняет вкладку для крошек и возврата со снимка, не добавляя шаг в историю браузера.
   function handleTabChange(activeTab: string) {
+    if (activeTab !== "access" && shareDialog.open) closeShareDialog();
     navigate(`${location.pathname}${location.search}${location.hash}`, {
       replace: true,
       state: { activeTab },
     });
+  }
+
+  // Из шапки сразу открывает форму на вкладке «Доступ», не сбрасывая черновик листа.
+  function openShareDialog() {
+    if (tabId !== "access") handleTabChange("access");
+    setShareDialog((previous) => ({
+      open: true,
+      session: previous.session + 1,
+    }));
+  }
+
+  // Оставляет содержимое формы до завершения анимации закрытия.
+  function closeShareDialog() {
+    setShareDialog((previous) => ({ ...previous, open: false }));
   }
 
   // Полный ответ восстановления заменяет базу черновика, сохраняя серверные права пользователя.
@@ -237,7 +258,7 @@ function CharacterSheet({ id }: { id: string }) {
       <CharacterHeader
         systemId={character.game_system_id}
         name={character.name}
-        systemName={summary?.game_system_name ?? "Игровая система"}
+        systemName={systemName}
         schemaName={schema.name}
         updatedAt={character.updated_at}
         version={character.current_version_number}
@@ -245,6 +266,17 @@ function CharacterSheet({ id }: { id: string }) {
           character.access === "VIEW" ? character.owner_username : undefined
         }
         isCopy={isCopy}
+        action={
+          isOwner && (
+            <Button
+              disabled={phase === "saving"}
+              aria-haspopup="dialog"
+              onClick={openShareDialog}
+            >
+              Поделиться
+            </Button>
+          )
+        }
       />
       {isCopy && (
         <Banner
@@ -288,10 +320,28 @@ function CharacterSheet({ id }: { id: string }) {
                       characterId={id}
                       revision={`${character.current_version_number}:${character.updated_at}`}
                       ownerName={character.owner_username}
-                      isOwner={character.access === "OWNER"}
+                      isOwner={isOwner}
                       onRestored={handleRestored}
                       onRefresh={query.retry}
                       fallbackFocusRef={pageRef}
+                    />
+                  ),
+                },
+              ]
+            : []),
+          ...(isOwner
+            ? [
+                {
+                  id: "access",
+                  label: "Доступ",
+                  content: (
+                    <CharacterSharingPanel
+                      characterId={id}
+                      characterName={character.name}
+                      systemName={systemName}
+                      addDialog={shareDialog}
+                      onOpenAdd={openShareDialog}
+                      onCloseAdd={closeShareDialog}
                     />
                   ),
                 },
