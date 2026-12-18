@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { formatDateTime } from "../shared/formatDateTime";
 import { SYSTEM_TONES, getSystemKind } from "../shared/systemKind";
 import { Chip, SystemBadge } from "../shared/ui";
@@ -17,6 +18,7 @@ interface Props {
   isCopy?: boolean;
   // На мобильной странице версии дата остаётся под именем, как в MVersion.
   showDateOnMobile?: boolean;
+  action?: ReactNode;
 }
 
 // Шапка страницы персонажа: метка системы, имя, чип системы и строка подписей.
@@ -30,6 +32,7 @@ export default function CharacterHeader({
   ownerName,
   isCopy = false,
   showDateOnMobile = false,
+  action,
 }: Props) {
   const systemKind = getSystemKind(undefined, systemId);
 
@@ -68,6 +71,7 @@ export default function CharacterHeader({
           )}
         </p>
       </div>
+      {action && <div className="character-header__action">{action}</div>}
     </header>
   );
 }
